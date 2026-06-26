@@ -32,6 +32,8 @@ dependencies = [
 
 [project.optional-dependencies]
 usb = ["pyusb>=1.2.0"]
+qrcode = ["qrcode[pil]>=7.0.0"]
+svg = ["cairosvg>=2.5.0"]
 dev = [
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
