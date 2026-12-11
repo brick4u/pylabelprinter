@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Label Editor</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div><h1>Label editor</h1></div>
+    <div class="active"><span>Active label</span><strong id="active">Loading…</strong></div>
+  </header>
+  <main>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div class="layout">
+      <aside class="catalog panel" aria-label="Templates">
+        <h2>Templates</h2>
+        <ul id="templates"></ul>
+        <div class="row"><button id="new" type="button">New</button><button id="import" type="button">Import YAML</button></div>
+        <details>
+          <summary>Custom fonts</summary>
+          <ul id="fonts" aria-label="Installed custom fonts"><li class="hint">No custom fonts installed</li></ul>
+          <p id="font-preview-status" role="status" hidden></p>
+          <img id="font-preview" alt="" hidden>
+          <form id="font-form">
+            <label>Font ID <input id="font-id" maxlength="64" placeholder="my-font" required></label>
+            <label>TTF or OTF (up to 2 MiB)<input id="font-file" type="file" accept=".ttf,.otf" required></label>
+            <button type="submit">Upload font</button>
+          </form>
+        </details>
+      </aside>
+      <section class="workspace" aria-label="Template editor">
+        <div class="toolbar panel">
+          <div class="document"><h2 id="document-name">Untitled</h2><p id="document-state"></p></div>
+          <div class="row"><button id="yaml" type="button">YAML / export</button><button id="save" type="button">Save</button><button id="save-copy" type="button">Save as…</button><button id="activate" type="button" class="primary">Make active</button></div>
+        </div>
+        <div class="workarea">
+          <section class="preview panel">
+            <div class="preview-title"><h2>Preview</h2><span id="dpi"></span></div>
+            <div class="row preview-modes" role="group" aria-label="Preview mode">
+              <button id="mode-work" type="button" aria-pressed="true">SVG work view</button>
+              <button id="mode-print" type="button" aria-pressed="false">Print raster</button>
+            </div>
+            <div class="preview-options" id="preview-options">
+              <div class="label-dimension">
+                <label for="width">Width</label>
+                <div class="dimension-input"><input id="width" type="number" inputmode="decimal" step="any" value="40" aria-describedby="width-unit"><span id="width-unit">mm</span></div>
+              </div>
+              <div class="label-dimension">
+                <label for="height">Height</label>
+                <div class="dimension-input"><input id="height" type="number" inputmode="decimal" step="any" value="30" aria-describedby="height-unit"><span id="height-unit">mm</span></div>
+              </div>
+              <label>Sample serial <input id="serial" maxlength="40"></label>
+            </div>
+            <div class="stage">
+              <div id="paper">
+                <div id="work-surface">
+                  <svg id="artwork" aria-hidden="true"></svg>
+                  <div id="overlays" role="group" aria-label="Label elements"></div>
+                </div>
+                <img id="image" alt="Native printer raster" hidden>
+              </div>
+            </div>
+            <p id="preview-status" role="status"></p>
+            <p id="font-warning" class="font-warning" role="status" hidden></p>
+            <p id="work-hint" class="hint">Drag an element or its number to move it. Focus an element in the preview or list and use the arrow keys; hold Shift to move by 1 mm.</p>
+            <p id="print-hint" class="hint" hidden>Native printer raster for the current template and sample serial.</p>
+          </section>
+          <section class="inspector panel">
+            <h2>Elements</h2>
+            <ol id="elements"></ol>
+            <div class="row add"><select id="new-kind" aria-label="New element type"><option value="text">Text</option><option value="line">Line</option><option value="qrcode">QR code</option><option value="code128">Code 128</option><option value="svg">SVG</option></select><button id="add" type="button">Add</button></div>
+            <div id="properties"></div>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="yaml-dialog">
+    <form method="dialog">
+      <div class="dialog-title"><h2 id="yaml-title">Native YAML</h2><button value="close" aria-label="Close YAML dialog">×</button></div>
+      <p class="hint">Use native pylabelprinter 0.4 YAML. Embed SVG markup in the <code>data</code> field so the destination device does not need a separate SVG file.</p>
+      <label for="yaml-text" class="visually-hidden">Native template YAML</label><textarea id="yaml-text" rows="18" spellcheck="false" maxlength="131072"></textarea>
+      <div class="row"><label id="yaml-file-label">Open YAML file <input id="yaml-file" type="file" accept=".yaml,.yml,text/yaml,application/yaml"></label><button id="yaml-use" type="button">Use in editor</button><button id="yaml-copy" type="button">Copy YAML</button><button id="yaml-download" type="button">Download YAML</button></div>
+      <p id="yaml-status" role="status"></p>
+    </form>
+  </dialog>
+  <dialog id="save-dialog">
+    <form id="save-form" method="dialog">
+      <div class="dialog-title"><h2>Save a new template</h2><button type="button" id="save-close" aria-label="Close save dialog">×</button></div>
+      <label>Template ID <input id="save-id" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" required></label>
+      <p class="hint">Use letters, digits, hyphens or underscores.</p>
+      <p id="save-status" role="status"></p>
+      <button type="submit" class="primary">Save template</button>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -31,3 +31,6 @@ pip-wheel-metadata/
 .vscode/
 *.swp
 *.swo
+
+/.local-label-web/
+/labels/

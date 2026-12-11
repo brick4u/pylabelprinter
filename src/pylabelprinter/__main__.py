@@ -471,7 +471,7 @@ def main():
     parser.add_argument("--device", "-d", help="Device ID or path (e.g. /dev/usb/lp0)")
     parser.add_argument("--model", "-m", help="Model name (e.g. M120, M221)")
     parser.add_argument("--usb-port", "-u", help="USB port path (e.g. 3-1.4.4)")
-    parser.add_argument("--serial", "-s", help="Serial number (e.g. Q218G4C48320027)")
+    parser.add_argument("--serial", "-s", help="Serial number (e.g. DEMO0000000001)")
     
     subparsers = parser.add_subparsers(dest="command", required=True)
     

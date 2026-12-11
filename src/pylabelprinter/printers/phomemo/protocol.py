@@ -2,7 +2,6 @@
 Phomemo-Protokoll: Commands, Mappings, Kompression.
 """
 
-import lzo
 from typing import Dict
 
 from ...enums import PaperType, AutoOffTime, PrintDensity
@@ -148,6 +147,11 @@ def minilzo_compress(data: bytes, block_size: int = 4096) -> bytes:
     Returns:
         Komprimierte Daten im Phomemo-Format
     """
+    try:
+        import lzo
+    except ImportError as exc:
+        raise UnsupportedFeatureError("Phomemo printing requires python-lzo") from exc
+
     result = bytearray()
     offset = 0
     

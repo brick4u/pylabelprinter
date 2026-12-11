@@ -43,6 +43,19 @@ pip install pylabelprinter[usb]
 pip install 'pylabelprinter[code128]'
 ```
 
+## Local web editor
+
+On Linux, install the optional web dependencies and start the editor:
+
+```sh
+pip install 'pylabelprinter[web]'
+pylabelprinter-web --data-dir ./editor-data
+```
+
+Open <http://127.0.0.1:8765/>. The editor uses native YAML, provides an SVG work preview and a separate print raster, and supports custom font previews. Local mode uses a test selection adapter: choosing an active template records a local preference without printing. A device can supply its own executable adapter with `--adapter`, `--templates` and `--fonts`.
+
+Keep the default loopback binding unless all clients on the chosen network are trusted. The editor does not provide user authentication. Phomemo printing also requires `python-lzo`; the local editor does not.
+
 ## Python usage
 
 ### Open the first supported printer

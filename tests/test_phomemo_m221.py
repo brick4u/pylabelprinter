@@ -63,12 +63,12 @@ class TestPhomemoM221:
     def test_serial_number(self):
         """Test serial number parsing."""
         conn = MockConnection({
-            0x09: bytes([0x1A, 0x08]) + b"Q218G4C48320027"
+            0x09: bytes([0x1A, 0x08]) + b"DEMO0000000001"
         })
         printer = PhomemoM221(conn)
         printer.connect()
         
-        assert printer.serial_number == "Q218G4C48320027"
+        assert printer.serial_number == "DEMO0000000001"
     
     def test_has_paper_true(self):
         """Test paper detection - paper present."""

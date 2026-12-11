@@ -232,7 +232,7 @@ def find_printer(device_id: Optional[str] = None, model: Optional[str] = None, u
         device_id: Optionale Device-ID oder Pfad. 
         model: Optionaler Modellname (z.B. "M120", "M221").
         usb_port: Optionaler USB-Port-Pfad (z.B. "3-1.4.4").
-        serial: Optionale Seriennummer (z.B. "Q218G4C48320027").
+        serial: Optionale Seriennummer (z.B. "DEMO0000000001").
                Wenn alle None, wird der erste gefundene zurückgegeben.
         
     Returns:

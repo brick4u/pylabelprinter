@@ -127,8 +127,8 @@ elements:
     top: 17mm
     size: 6mm
     text: |
-      EBRC3025
-      490024
+      EXAMPLE1
+      000001
 """
 
     image = render_template(yaml_text)

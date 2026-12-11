@@ -45,7 +45,7 @@ from .printers import phomemo  # noqa: F401
 from .printers import zebra  # noqa: F401
 
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 __all__ = [
     # High-Level API
     "list_printers",
@@ -88,7 +88,7 @@ def open(device_id: Optional[str] = None, model: Optional[str] = None, usb_port:
                    Wenn None, wird der erste gefundene Drucker verwendet.
         model: Optionaler Modellname (z.B. "M120", "M221").
         usb_port: Optionaler USB-Port-Pfad (z.B. "3-1.4.4").
-        serial: Optionale Seriennummer (z.B. "Q218G4C48320027").
+        serial: Optionale Seriennummer (z.B. "DEMO0000000001").
     
     Returns:
         Printer-Instanz (noch nicht verbunden, use connect() oder with-Statement)
@@ -115,7 +115,7 @@ def open(device_id: Optional[str] = None, model: Optional[str] = None, usb_port:
         printer = pylabelprinter.open(usb_port="3-1.4.4")
         
         # Spezifischen Drucker nach Seriennummer
-        printer = pylabelprinter.open(serial="Q218G4C48320027")
+        printer = pylabelprinter.open(serial="DEMO0000000001")
     """
     device = find_printer(device_id, model=model, usb_port=usb_port, serial=serial)
     

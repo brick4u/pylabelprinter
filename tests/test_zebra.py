@@ -57,10 +57,10 @@ def test_normalize_sgd_value_strips_quotes():
 
 
 def test_sgd_query_collects_fragmented_response():
-    conn = MockConnection([b'"D5J2', b'55114503"\r\n'])
+    conn = MockConnection([b'"DEMO', b'00000001"\r\n'])
     printer = DummyZebraPrinter(conn)
 
-    assert printer._sgd_query("device.unique_id") == "D5J255114503"
+    assert printer._sgd_query("device.unique_id") == "DEMO00000001"
 
 
 def test_has_paper_false_when_host_status_missing():
