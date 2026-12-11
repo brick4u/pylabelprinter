@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pylabelprinter"
-version = "0.1.0"
+version = "0.4.0"
 description = "A Python library for thermal label printers"
 readme = "README.md"
 license = {text = "MIT"}
@@ -34,7 +34,9 @@ dependencies = [
 usb = ["pyusb>=1.2.0"]
 qrcode = ["qrcode[pil]>=7.0.0"]
 svg = ["cairosvg>=2.5.0"]
+code128 = ["python-barcode>=0.15.1"]
 dev = [
+    "python-barcode>=0.15.1",
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
     "black>=23.0.0",
@@ -51,6 +53,9 @@ pylabelprinter = "pylabelprinter.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+pylabelprinter = ["fonts/DejaVuSans.ttf", "fonts/DejaVuSans-Bold.ttf", "fonts/LICENSE"]
 
 [tool.black]
 line-length = 100

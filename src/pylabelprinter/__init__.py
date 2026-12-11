@@ -45,7 +45,7 @@ from .printers import phomemo  # noqa: F401
 from .printers import zebra  # noqa: F401
 
 
-__version__ = "0.1.0"
+__version__ = "0.4.0"
 __all__ = [
     # High-Level API
     "list_printers",

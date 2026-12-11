@@ -342,7 +342,7 @@ def cmd_print_template(args):
     
     try:
         # Render template to image
-        image = pylabelprinter.render_template(template)
+        image = pylabelprinter.render_template(template, font_dir=args.font_dir)
         label = pylabelprinter.Label(template.width_mm, template.height_mm)
         
         print(f"Printing template {template_path} ({template.width_mm}x{template.height_mm}mm)...")
@@ -352,7 +352,7 @@ def cmd_print_template(args):
         _do_print(args, image, label)
         print("Done!")
     
-    except ValueError as e:
+    except (ValueError, ImportError) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
     except pylabelprinter.PrinterNotFoundError as e:
@@ -398,7 +398,7 @@ def cmd_render_template(args):
 
     try:
         template = pylabelprinter.LabelTemplate.from_file(template_path, variables=variables)
-        image = pylabelprinter.render_template(template, dpi=dpi)
+        image = pylabelprinter.render_template(template, dpi=dpi, font_dir=args.font_dir)
     except Exception as e:
         print(f"Error rendering template: {e}", file=sys.stderr)
         return 1
@@ -501,6 +501,7 @@ def main():
     p_template = subparsers.add_parser("print-template", help="Print a YAML template")
     p_template.add_argument("template", help="YAML template file")
     p_template.add_argument("--var", "-v", action="append", help="Variable (key=value), can be used multiple times")
+    p_template.add_argument("--font-dir", type=Path, help="Trusted directory for template font IDs")
     p_template.add_argument("--copies", "-c", type=int, default=1, help="Number of copies")
     p_template.add_argument("--density", type=int, default=10, help="Print density (1-15)")
     p_template.add_argument("--paper-type", "-p", help="Paper type (AUTO_DETECT, GAP, CONTINUOUS, BLACK_MARK)")
@@ -513,6 +514,7 @@ def main():
     p_render.add_argument("template", help="YAML template file")
     p_render.add_argument("output", help="Output image file (e.g. out.png)")
     p_render.add_argument("--var", "-v", action="append", help="Variable (key=value), can be used multiple times")
+    p_render.add_argument("--font-dir", type=Path, help="Trusted directory for template font IDs")
     
     # test
     p_test = subparsers.add_parser("test", help="Print a test label")

@@ -6,6 +6,7 @@ Unterstützte Elemente:
     - optional `baseline: true`, um `top`/`bottom` als Text-Baseline zu interpretieren
 - line: Linie mit Start-/Endpunkt und Dicke
 - qrcode: QR-Code mit Größe und Daten
+- code128: Code 128 mit ganzzahligen Modulen und Ruhezonen
 - svg: SVG-Grafik (inline via `data:` oder Datei via `src:`), benötigt cairosvg
 """
 
@@ -13,7 +14,7 @@ import io
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
 
 import yaml
 from PIL import Image, ImageDraw, ImageFont
@@ -119,9 +120,17 @@ def _substitute_in_obj(value: Any, variables: Dict[str, Any]) -> Any:
 class TemplateRenderer:
     """Rendert ein LabelTemplate zu einem PIL Image."""
     
-    def __init__(self, dpi: int = 203):
+    def __init__(
+        self,
+        dpi: int = 203,
+        *,
+        font_map: Optional[Mapping[str, Union[str, Path]]] = None,
+        font_dir: Optional[Union[str, Path]] = None,
+    ):
         self.dpi = dpi
-        self._font_cache: Dict[int, ImageFont.FreeTypeFont] = {}
+        self._font_map = dict(font_map) if font_map is not None else {}
+        self._font_dir = Path(font_dir).resolve() if font_dir is not None else None
+        self._font_cache: Dict[Tuple[int, bool, Optional[str]], ImageFont.FreeTypeFont] = {}
     
     def render(self, template: LabelTemplate) -> Image.Image:
         """Rendere Template zu PIL Image."""
@@ -132,7 +141,8 @@ class TemplateRenderer:
         # Weißes Bild erstellen
         image = Image.new("L", (width_px, height_px), 255)
         draw = ImageDraw.Draw(image)
-        
+        quiet_zones = []
+
         # Elemente rendern
         for element in template.elements:
             element_type = element.get("type", "").lower()
@@ -143,11 +153,16 @@ class TemplateRenderer:
                 self._render_line(draw, element)
             elif element_type == "qrcode":
                 self._render_qrcode(image, element, template)
+            elif element_type == "code128":
+                quiet_zones.extend(self._render_code128(image, element, template))
             elif element_type == "svg":
                 self._render_svg(image, element, template)
             else:
                 raise ValueError(f"Unknown element type: {element_type}")
-        
+
+        for zone in quiet_zones:
+            if image.crop(zone).getextrema() != (255, 255):
+                raise ValueError("Code128 quiet zones must remain blank; check overlapping elements")
         return image
     
     def _get_position(
@@ -186,14 +201,43 @@ class TemplateRenderer:
         import os
         return os.path.join(os.path.dirname(__file__), "fonts", "DejaVuSans.ttf")
     
-    def _get_font(self, size_mm: float, bold: bool = False) -> ImageFont.FreeTypeFont:
+    def _resolve_font_id(self, font_id: str) -> Path:
+        if font_id in self._font_map:
+            return Path(self._font_map[font_id])
+
+        if self._font_dir is not None:
+            for ext in (".ttf", ".otf"):
+                path = (self._font_dir / (font_id + ext)).resolve()
+                if self._font_dir in path.parents and path.is_file():
+                    return path
+
+        raise ValueError(f"Unknown font ID {font_id!r}; configure font_map or font_dir")
+
+    def _get_font(
+        self, size_mm: float, bold: bool = False, font_id: Optional[str] = None
+    ) -> ImageFont.FreeTypeFont:
         """Hole oder erstelle Font für gegebene Größe in mm."""
         size_px = mm_to_px(size_mm, self.dpi)
-        cache_key = (size_px, bold)
-        
+        if font_id is not None and (
+            not isinstance(font_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", font_id)
+        ):
+            raise ValueError(f"Invalid font ID {font_id!r}; use a symbolic ID, not a path")
+
+        cache_key = (size_px, bold if font_id is None else False, font_id)
         if cache_key in self._font_cache:
             return self._font_cache[cache_key]
-        
+
+        if font_id is not None:
+            path = self._resolve_font_id(font_id)
+            try:
+                # Passing a file, not a name, prevents Pillow's system font lookup.
+                with path.open("rb") as font_file:
+                    font = ImageFont.truetype(font_file, size_px)
+            except OSError as exc:
+                raise ValueError(f"Cannot load font for ID {font_id!r}: {exc}") from exc
+            self._font_cache[cache_key] = font
+            return font
+
         # Zuerst: Mitgelieferte Schrift
         import os
         bundled_font = os.path.join(
@@ -249,7 +293,7 @@ class TemplateRenderer:
         rotate = int(element.get("rotate", 0)) % 360
         is_multiline = "\n" in text
 
-        font = self._get_font(size_mm, bold)
+        font = self._get_font(size_mm, bold, element.get("font"))
 
         if rotate != 0:
             text_image, _, _ = self._build_text_image(
@@ -431,6 +475,80 @@ class TemplateRenderer:
         # QR-Code einfügen
         image.paste(qr_image, (x, y))
 
+    def _render_code128(
+        self,
+        image: Image.Image,
+        element: Dict[str, Any],
+        template: LabelTemplate,
+    ) -> Tuple[Tuple[int, int, int, int], Tuple[int, int, int, int]]:
+        """Rendere Code 128 direkt in Druckerpixeln und gib die Ruhezonen zurück."""
+        try:
+            from barcode import Code128
+            from barcode.errors import BarcodeError
+        except ImportError as exc:
+            raise ImportError(
+                'python-barcode required for Code128 elements: pip install "pylabelprinter[code128]"'
+            ) from exc
+
+        data = element.get("data")
+        if data is None or data == "":
+            raise ValueError("Code128 element requires non-empty 'data'")
+        if "width" not in element:
+            raise ValueError("Code128 element requires 'width' including quiet zones")
+        width_px = mm_to_px(parse_dimension(element["width"]), self.dpi)
+        height_px = mm_to_px(parse_dimension(element.get("height", "10mm")), self.dpi)
+        if height_px < 1:
+            raise ValueError("Code128 height must be at least one pixel")
+
+        try:
+            (pattern,) = Code128(str(data)).build()
+        except BarcodeError as exc:
+            raise ValueError(f"Invalid Code128 data: {exc}") from exc
+
+        # Code 128 needs at least 10 modules of blank space on each side.
+        quiet_zone_modules = 10
+        min_width = len(pattern) + 2 * quiet_zone_modules
+        module_px = width_px // min_width
+        if module_px < 1:
+            raise ValueError(
+                f"Code128 width is too narrow: {width_px} pixels at {self.dpi} DPI; "
+                f"need at least {min_width} pixels including quiet zones"
+            )
+
+        rotate = str(element.get("rotate", 0))
+        if rotate not in ("0", "90", "180", "270"):
+            raise ValueError("Code128 rotate must be 0, 90, 180 or 270 degrees")
+        vertical = rotate in ("90", "270")
+        box_w, box_h = (height_px, width_px) if vertical else (width_px, height_px)
+        x, y = self._get_position(element, template, box_w, box_h)
+        if x < 0 or y < 0 or x + box_w > image.width or y + box_h > image.height:
+            raise ValueError("Code128 box, including its quiet zones, must fit on the label")
+
+        bars = bytes(0 if module == "1" else 255 for module in pattern for _ in range(module_px))
+        whitespace = width_px - len(bars)
+        left = whitespace // 2
+        right = whitespace - left
+        row = b"\xff" * left + bars + b"\xff" * right
+        barcode_image = Image.frombytes("L", (width_px, height_px), row * height_px)
+        if rotate != "0":
+            transpose = getattr(Image, "Transpose", Image)
+            barcode_image = barcode_image.transpose(getattr(transpose, f"ROTATE_{rotate}"))
+        image.paste(barcode_image, (x, y))
+
+        # Rotating 90° or 180° reverses the order of the modules along the new scan axis.
+        quiet_px = quiet_zone_modules * module_px
+        bar_start = right if rotate in ("90", "180") else left
+        bar_end = bar_start + len(bars)
+        if vertical:
+            return (
+                (x, y + bar_start - quiet_px, x + box_w, y + bar_start),
+                (x, y + bar_end, x + box_w, y + bar_end + quiet_px),
+            )
+        return (
+            (x + bar_start - quiet_px, y, x + bar_start, y + box_h),
+            (x + bar_end, y, x + bar_end + quiet_px, y + box_h),
+        )
+
     def _render_svg(
         self,
         image: Image.Image,
@@ -484,13 +602,19 @@ def render_template(
     template: Union[str, Path, LabelTemplate],
     dpi: int = 203,
     variables: Optional[Dict[str, Any]] = None,
+    *,
+    font_map: Optional[Mapping[str, Union[str, Path]]] = None,
+    font_dir: Optional[Union[str, Path]] = None,
 ) -> Image.Image:
     """Rendere Template zu PIL Image.
     
     Args:
         template: YAML-String, Dateipfad, oder LabelTemplate-Objekt
         dpi: Auflösung für Rendering
-        
+        variables: Werte für YAML-Platzhalter
+        font_map: Vertrauenswürdige Zuordnung von Schrift-IDs zu Dateien
+        font_dir: Vertrauenswürdiges Verzeichnis für Schriftdateien
+
     Returns:
         PIL Image im Grayscale-Modus
     """
@@ -510,7 +634,7 @@ def render_template(
     else:
         tpl = LabelTemplate.from_yaml(template, variables=variables)
     
-    renderer = TemplateRenderer(dpi=dpi)
+    renderer = TemplateRenderer(dpi=dpi, font_map=font_map, font_dir=font_dir)
     return renderer.render(tpl)
 
 
@@ -520,6 +644,9 @@ def print_template(
     copies: int = 1,
     density=None,
     variables: Optional[Dict[str, Any]] = None,
+    *,
+    font_map: Optional[Mapping[str, Union[str, Path]]] = None,
+    font_dir: Optional[Union[str, Path]] = None,
 ) -> None:
     """Rendere und drucke ein Template.
     
@@ -528,6 +655,9 @@ def print_template(
         template: YAML-String, Dateipfad, oder LabelTemplate-Objekt
         copies: Anzahl Kopien
         density: Optionale Druckdichte
+        variables: Werte für YAML-Platzhalter
+        font_map: Vertrauenswürdige Zuordnung von Schrift-IDs zu Dateien
+        font_dir: Vertrauenswürdiges Verzeichnis für Schriftdateien
     """
     from .label import Label
     
@@ -552,7 +682,7 @@ def print_template(
     label = Label(tpl.width_mm, tpl.height_mm)
     
     # Rendern
-    renderer = TemplateRenderer(dpi=printer.dpi)
+    renderer = TemplateRenderer(dpi=printer.dpi, font_map=font_map, font_dir=font_dir)
     image = renderer.render(tpl)
     
     # Drucken

@@ -38,6 +38,9 @@ pip install pylabelprinter
 
 # Optional USB dependency
 pip install pylabelprinter[usb]
+
+# Optional Code 128 template support
+pip install 'pylabelprinter[code128]'
 ```
 
 ## Python usage
@@ -134,6 +137,7 @@ Supported template elements:
 - `text`
 - `line`
 - `qrcode`
+- `code128`
 
 Notes:
 
@@ -188,6 +192,64 @@ elements:
 		top: 10mm
 		text: "{name}"
 """, variables={"name": "Demo"})
+```
+
+### Code 128 and custom fonts
+
+Save this as `inventory.yaml`:
+
+```yaml
+label:
+  width: 60mm
+  height: 30mm
+
+elements:
+  - type: code128
+    left: 3mm
+    top: 3mm
+    width: 54mm
+    height: 12mm
+    data: "{code}"
+
+  - type: text
+    left: 3mm
+    top: 18mm
+    size: 3mm
+    font: inventory
+    text: "{code}"
+```
+
+Code 128 requires the `code128` extra. The required `width` includes both quiet
+zones. Modules are drawn at a uniform whole number of printer dots, and each
+quiet zone is at least ten modules wide. If the box is too narrow at the render
+DPI, rendering raises an error rather than squeezing the barcode. The complete
+box must fit on the label. Keep other elements outside the barcode box. The bar
+`height` defaults to `10mm`. Optional `rotate` accepts `0`, `90`, `180`, or `270`
+degrees counterclockwise. `width` and `height` describe the unrotated box;
+positions apply to the rotated box. Quote literal codes with leading zeros in YAML.
+
+Omit `font` to use the bundled DejaVu Sans, regular or bold according to `bold`.
+An explicit `font` selects the exact face; select a separate ID for a custom bold
+face. IDs use letters, digits, `_`, or `-` and start with a letter or digit. YAML
+cannot supply a font path. In Python, pass a trusted `font_map` of IDs to file
+paths, a trusted `font_dir` containing `<ID>.ttf` or `<ID>.otf`, or both. The map
+takes precedence. Both `render_template` and `print_template` accept these
+options:
+
+```python
+from pylabelprinter import render_template
+
+image = render_template(
+    "inventory.yaml", variables={"code": "001234"},
+    font_map={"inventory": "/path/to/trusted/InventorySans.ttf"},
+)
+```
+
+To use a directory from the CLI, place `inventory.ttf` in the trusted directory:
+
+```bash
+pylabelprinter --model M221 render-template inventory.yaml out.png --font-dir ./fonts --var code=001234
+pylabelprinter --model M221 print-template inventory.yaml --font-dir ./fonts --var code=001234
 ```
 
 ## Development
